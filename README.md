@@ -49,7 +49,7 @@ systemctl --user enable --now repondeur-daemon
 
 ## Files and troubleshooting
 
-Data is kept in `~/.local/share/fr.solodki/repondeur/`: settings (the IMAP password is stored there in clear text, readable by your user only), the message index, the MP3 files and the service log `service.log`.
+Data is kept in `~/.local/share/fr.solodki/repondeur/`: settings (the IMAP password is stored there in clear text; other sandboxed apps cannot reach this folder, and the home folder of Sailfish OS is encrypted at rest), the message index, the MP3 files and the service log `service.log`.
 
 ```
 systemctl --user status repondeur-daemon
@@ -58,7 +58,7 @@ systemctl --user kill -s USR1 repondeur-daemon   # write the service's stack to 
 python3 /usr/share/repondeur/python/daemon.py --test-notification
 ```
 
-Contact names are read from the Sailfish contacts database, which is why the app asks for the `Privileged` Sailjail permission.
+Both the app and the background service run in the Sailjail sandbox, with the same identity (`fr.solodki` / `repondeur`) and the `Internet`, `Contacts` and `Audio` permissions (the service has no `Audio`). They only see their own data folder, the contacts database and the network. The service's sandbox profile is `/etc/sailjail/applications/repondeur-daemon.desktop`.
 
 ## Building
 

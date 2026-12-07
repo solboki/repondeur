@@ -547,17 +547,13 @@ def index_stamp():
         return 0
 
 
-def save_names(names):
-    """Enregistre les noms des contacts connus, pour les notifications."""
-    with _lock:
-        current = _read_json(NAMES_FILE, {})
-        current.update({k: v for k, v in names.items() if k and v})
-        _write_json(NAMES_FILE, current)
-    return True
-
-
-def load_names():
-    return _read_json(NAMES_FILE, {})
+def remove_legacy_files():
+    """names.json was a copy of contact names written by the app for the
+    service; the service now reads the contacts itself."""
+    try:
+        os.remove(NAMES_FILE)
+    except OSError:
+        pass
 
 
 def set_status(state, detail=""):
@@ -595,7 +591,7 @@ CONTACTS_DB_CANDIDATES = [
 ]
 
 
-def _number_key(number):
+def number_key(number):
     digits = re.sub(r"[^0-9]", "", number or "")
     return digits[-9:] if len(digits) >= 9 else ""
 
@@ -671,7 +667,7 @@ def _query_contacts(db):
         if not label:
             continue
         for number in row[1:]:
-            key = _number_key(number)
+            key = number_key(number)
             if key and key not in names:
                 names[key] = label
                 contacts.add(label)

@@ -4,11 +4,10 @@ After=dbus.socket
 
 [Service]
 Type=simple
-ExecStart=/usr/bin/python3 /usr/share/repondeur/python/daemon.py
-# Le service signale toutes les minutes qu'il est vivant ; muet 5 minutes,
-# systemd le considère bloqué et le redémarre.
-NotifyAccess=main
-WatchdogSec=300
+# Runs in the Sailjail sandbox described by repondeur-daemon.desktop.
+ExecStart=/usr/bin/sailjail -p repondeur-daemon.desktop -- /usr/bin/python3 /usr/share/repondeur/python/daemon.py
+# The service exits by itself if it hangs for 5 minutes (internal watchdog:
+# systemd's notify socket is not reachable from the sandbox).
 Restart=always
 RestartSec=10
 

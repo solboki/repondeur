@@ -138,7 +138,6 @@ ApplicationWindow {
                 contactIndex = result.names
                 contactsStatus = result.status
                 contactsVersion++
-                shareNames()
             } else {
                 contactsFromDb = false
                 console.log(result.status)
@@ -188,7 +187,6 @@ ApplicationWindow {
         console.log(contactsStatus)
         contactIndex = map
         contactsVersion++
-        shareNames()
     }
 
     function createOptional(source, label) {
@@ -277,27 +275,7 @@ ApplicationWindow {
                     count++
             }
             unread = count
-            shareNames()
         })
-    }
-
-    // Transmet au service d'arrière-plan les noms des contacts connus,
-    // pour qu'il les affiche dans les notifications.
-    function shareNames() {
-        if (!backendReady || !contactsReady)
-            return
-        var names = {}
-        var found = false
-        for (var i = 0; i < messagesModel.count; i++) {
-            var number = messagesModel.get(i).number
-            var name = contactName(number)
-            if (number && name) {
-                names[number] = name
-                found = true
-            }
-        }
-        if (found)
-            py.call("backend.save_names", [names])
     }
 
     function poll() {

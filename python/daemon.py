@@ -14,6 +14,7 @@ import signal
 import socket
 import subprocess
 import sys
+import threading
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -46,14 +47,17 @@ def log(text):
         pass
 
 
-_heartbeat = {"last": 0}
+_heartbeat = {"last": 0, "alive": time.monotonic()}
+HANG_LIMIT = 300           # no sign of life for 5 minutes: the service is stuck
 
 
 def watchdog():
-    """Signale à systemd que le service est vivant. S'il cesse de le faire
-    pendant 5 minutes (blocage), systemd le redémarre automatiquement.
-    Also refreshes status.json every minute, so that the app can tell a
-    running service from one that was killed."""
+    """Records that the main loop is alive, and refreshes status.json every
+    minute so that the app can tell a running service from a killed one.
+
+    The service runs in the Sailjail sandbox, which hides systemd's notify
+    socket: the hang detection is done by _watchdog_thread instead."""
+    _heartbeat["alive"] = time.monotonic()
     now = time.time()
     if now - _heartbeat["last"] >= backend.STATUS_HEARTBEAT:
         _heartbeat["last"] = now
@@ -61,20 +65,22 @@ def watchdog():
             backend.touch_status()
         except OSError:
             pass
-    address = os.environ.get("NOTIFY_SOCKET")
-    if not address:
-        return
-    if address.startswith("@"):
-        address = "\0" + address[1:]
-    try:
-        sock = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
-        try:
-            sock.connect(address)
-            sock.sendall(b"WATCHDOG=1")
-        finally:
-            sock.close()
-    except OSError:
-        pass
+
+
+def _watchdog_thread():
+    """Exits the process if the main loop has not called watchdog() for
+    HANG_LIMIT seconds; systemd (Restart=always) then starts it again.
+    The monotonic clock stops while the phone sleeps: no false alarm."""
+    while True:
+        time.sleep(30)
+        silent = time.monotonic() - _heartbeat["alive"]
+        if silent > HANG_LIMIT:
+            log("Service bloqué depuis %d s : arrêt pour redémarrage" % silent)
+            try:
+                faulthandler.dump_traceback(file=_trace_file or sys.stderr, all_threads=True)
+            except Exception:
+                pass
+            os._exit(3)
 
 
 class ConfigChanged(Exception):
@@ -107,11 +113,38 @@ def _format_number(number):
     return number
 
 
-def _caller(entry, names):
+_contacts = {"stamp": None, "names": {}}
+
+
+def _contact_names():
+    """Number (last 9 digits) -> name, read from the Sailfish contacts database
+    (the Contacts permission gives the sandbox access to it). Reread only when
+    the database changes."""
+    stamp = None
+    for candidate in backend.CONTACTS_DB_CANDIDATES:
+        try:
+            stamp = (candidate, os.path.getmtime(os.path.expanduser(candidate)))
+            break
+        except OSError:
+            continue
+    if stamp != _contacts["stamp"]:
+        result = backend.read_contacts()
+        _contacts["names"] = result["names"]
+        _contacts["stamp"] = stamp
+        log(result["status"])
+    return _contacts["names"]
+
+
+def _caller(entry):
     number = entry.get("number") or ""
     if not number:
         return "Numéro masqué"
-    return names.get(number) or _format_number(number)
+    try:
+        name = _contact_names().get(backend.number_key(number))
+    except Exception as exc:
+        log("Carnet d'adresses illisible : %s" % exc)
+        name = None
+    return name or _format_number(number)
 
 
 CATEGORY_DIR = "/usr/share/lipstick/notificationcategories"
@@ -123,8 +156,7 @@ def notify(entry):
     soit bannière, entrée dans le volet, son et lumière selon les réglages SMS
     du système. (La vibration demanderait une seconde notification, « sms.preview »
     sans texte, mais elle arrive décalée : écartée à la demande de l'utilisateur.)"""
-    names = backend.load_names()
-    summary = "Message vocal de " + _caller(entry, names)
+    summary = "Message vocal de " + _caller(entry)
     body = entry.get("transcript") or "Pas de transcription."
     if len(body) > 160:
         body = body[:157].rstrip() + "…"
@@ -372,6 +404,8 @@ def install_stack_dump():
 def main():
     install_stack_dump()
     log("Démarrage du service Répondeur")
+    threading.Thread(target=_watchdog_thread, daemon=True).start()
+    backend.remove_legacy_files()
     while True:
         stamp = _config_stamp()
         if not backend.is_configured():

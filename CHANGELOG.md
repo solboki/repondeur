@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.4.0 (unreleased)
+
+Sandbox.
+
+- **The background service runs in the Sailjail sandbox**, with the app's identity: it sees the app's data folder, the contacts and the network, and nothing else of your home folder.
+- **The app no longer asks for the `Privileged` permission**: on Sailfish OS 5, `Contacts` gives access to the contacts database.
+- **New callers are named in notifications.** The service reads the contacts itself, instead of a list of names written by the app (`names.json`, now deleted).
+- The IMAP password stays in the app's private folder. Other sandboxed apps cannot reach it. Sailfish Secrets was considered and left aside: its QML module cannot read a secret back, and it identifies a Python program as `/usr/bin/python3`, so any Python program allowed to use Secrets could read it. The home folder is already encrypted at rest.
+- The service watches itself and exits after 5 minutes without progress, so that systemd restarts it (systemd's own watchdog is not reachable from the sandbox).
+
 ## 1.3.0 (unreleased)
 
 Security review.

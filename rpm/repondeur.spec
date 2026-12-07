@@ -1,7 +1,7 @@
 %{!?_userunitdir: %global _userunitdir /usr/lib/systemd/user}
 Name:       repondeur
 Summary:    Messagerie vocale visuelle pour Sailfish OS (répondeur OVHcloud)
-Version:    1.3.0
+Version:    1.4.0
 Release:    %{?release_override}%{!?release_override:1}
 License:    GPLv3
 BuildArch:  noarch
@@ -9,6 +9,7 @@ Source0:    %{name}-%{version}.tar.gz
 Requires:   sailfishsilica-qt5
 Requires:   pyotherside-qml-plugin-python3-qt5
 Requires:   python3-base
+Requires:   sailjail
 AutoReqProv: no
 
 # Paquet sans code compilé : pas de post-traitement ni de précompilation
@@ -34,6 +35,7 @@ install -m 644 qml/repondeur.qml %{buildroot}%{_datadir}/%{name}/qml/
 install -m 644 qml/pages/*.qml %{buildroot}%{_datadir}/%{name}/qml/pages/
 install -m 644 python/backend.py python/daemon.py %{buildroot}%{_datadir}/%{name}/python/
 install -D -m 644 systemd/repondeur-daemon.service %{buildroot}%{_userunitdir}/repondeur-daemon.service
+install -D -m 644 systemd/repondeur-daemon.desktop %{buildroot}%{_sysconfdir}/sailjail/applications/repondeur-daemon.desktop
 install -d %{buildroot}%{_userunitdir}/user-session.target.wants
 ln -s ../repondeur-daemon.service %{buildroot}%{_userunitdir}/user-session.target.wants/repondeur-daemon.service
 install -D -m 644 dbus/fr.solodki.repondeur.service %{buildroot}%{_datadir}/dbus-1/services/fr.solodki.repondeur.service
@@ -61,10 +63,18 @@ exit 0
 %{_datadir}/applications/%{name}.desktop
 %{_datadir}/icons/hicolor/*/apps/%{name}.png
 %{_userunitdir}/repondeur-daemon.service
+%{_sysconfdir}/sailjail/applications/repondeur-daemon.desktop
 %{_userunitdir}/user-session.target.wants/repondeur-daemon.service
 %{_datadir}/dbus-1/services/fr.solodki.repondeur.service
 
 %changelog
+* Mon Dec 07 2026 Boris Solodki <solboki@solodki.fr> - 1.4.0-1
+- Bac à sable : le service d'arrière-plan tourne désormais dans Sailjail,
+  avec la même identité que l'application (dossier de données partagé).
+- Autorisation Privileged retirée : la permission Contacts suffit.
+- Le service lit lui-même le carnet d'adresses : nom des nouveaux appelants
+  dans les notifications ; names.json supprimé.
+- Chien de garde interne (le socket systemd est inaccessible depuis le bac à sable).
 * Mon Dec 07 2026 Boris Solodki <solboki@solodki.fr> - 1.3.0-1
 - Sécurité : les faux messages vocaux (e-mails imitant OVHcloud) sont rejetés
   grâce au contrôle DMARC du serveur de réception.

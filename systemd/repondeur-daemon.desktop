@@ -1,0 +1,15 @@
+# Sandbox profile of the background service. Sailjail only runs the command
+# given by Exec. Same OrganizationName and ApplicationName as the app: the
+# service shares the app's data folder and nothing else of the home folder.
+# Installed in /etc/sailjail/applications so that it is not shown in the app grid.
+[Desktop Entry]
+Type=Application
+Name=Répondeur (service)
+Icon=repondeur
+Exec=/usr/bin/python3 /usr/share/repondeur/python/daemon.py
+NoDisplay=true
+
+[X-Sailjail]
+Permissions=Internet;Contacts
+OrganizationName=fr.solodki
+ApplicationName=repondeur
