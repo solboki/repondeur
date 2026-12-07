@@ -7,6 +7,6 @@ Exec=/usr/bin/sailfish-qml repondeur
 X-Nemo-Application-Type=silica-qt5
 
 [X-Sailjail]
-Permissions=Internet;Contacts;Audio
+Permissions=Internet;Contacts;Audio;Privileged
 OrganizationName=fr.solodki
 ApplicationName=repondeur

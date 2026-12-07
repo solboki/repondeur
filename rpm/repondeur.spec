@@ -34,6 +34,9 @@ install -d %{buildroot}%{_datadir}/%{name}/python
 install -m 644 qml/repondeur.qml %{buildroot}%{_datadir}/%{name}/qml/
 install -m 644 qml/pages/*.qml %{buildroot}%{_datadir}/%{name}/qml/pages/
 install -m 644 python/backend.py python/daemon.py %{buildroot}%{_datadir}/%{name}/python/
+# The service's sandbox only sees /usr/share/repondeur-daemon.
+install -d %{buildroot}%{_datadir}/%{name}-daemon
+install -m 644 python/backend.py python/daemon.py %{buildroot}%{_datadir}/%{name}-daemon/
 install -D -m 644 systemd/repondeur-daemon.service %{buildroot}%{_userunitdir}/repondeur-daemon.service
 install -D -m 644 systemd/repondeur-daemon.desktop %{buildroot}%{_datadir}/applications/repondeur-daemon.desktop
 install -d %{buildroot}%{_userunitdir}/user-session.target.wants
@@ -60,6 +63,7 @@ exit 0
 
 %files
 %{_datadir}/%{name}
+%{_datadir}/%{name}-daemon
 %{_datadir}/applications/%{name}.desktop
 %{_datadir}/icons/hicolor/*/apps/%{name}.png
 %{_userunitdir}/repondeur-daemon.service
@@ -71,13 +75,13 @@ exit 0
 * Mon Dec 07 2026 Boris Solodki <solboki@solodki.fr> - 1.4.0-1
 - Bac à sable : le service d'arrière-plan tourne désormais dans Sailjail,
   avec la même identité que l'application (dossier de données partagé).
-- Autorisation Privileged retirée : la permission Contacts suffit.
 - Le service lit lui-même le carnet d'adresses : nom des nouveaux appelants
   dans les notifications ; names.json supprimé.
 - Chien de garde interne (le socket systemd est inaccessible depuis le bac à sable).
 - Profil du service dans /usr/share/applications : sailjaild peut demander
-  l'accord de l'utilisateur. Lecture des contacts par copie si la base est en
-  lecture seule.
+  l'accord de l'utilisateur ; code du service dans /usr/share/repondeur-daemon,
+  seul dossier que son bac à sable voit. Privileged conservé (appli et service) :
+  sans lui, la base des contacts est absente du bac à sable.
 * Mon Dec 07 2026 Boris Solodki <solboki@solodki.fr> - 1.3.0-1
 - Sécurité : les faux messages vocaux (e-mails imitant OVHcloud) sont rejetés
   grâce au contrôle DMARC du serveur de réception.

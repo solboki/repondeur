@@ -5,7 +5,7 @@ After=dbus.socket
 [Service]
 Type=simple
 # Runs in the Sailjail sandbox described by repondeur-daemon.desktop.
-ExecStart=/usr/bin/sailjail -p repondeur-daemon.desktop -- /usr/bin/python3 /usr/share/repondeur/python/daemon.py
+ExecStart=/usr/bin/sailjail -p repondeur-daemon.desktop -- /usr/bin/python3 /usr/share/repondeur-daemon/daemon.py
 # The service exits by itself if it hangs for 5 minutes (internal watchdog:
 # systemd's notify socket is not reachable from the sandbox).
 Restart=always

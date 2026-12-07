@@ -55,10 +55,10 @@ Data is kept in `~/.local/share/fr.solodki/repondeur/`: settings (the IMAP passw
 systemctl --user status repondeur-daemon
 tail -f ~/.local/share/fr.solodki/repondeur/service.log
 systemctl --user kill -s USR1 repondeur-daemon   # write the service's stack to service.log
-python3 /usr/share/repondeur/python/daemon.py --test-notification
+python3 /usr/share/repondeur-daemon/daemon.py --test-notification
 ```
 
-Both the app and the background service run in the Sailjail sandbox, with the same identity (`fr.solodki` / `repondeur`) and the `Internet`, `Contacts` and `Audio` permissions (the service has no `Audio`). They only see their own data folder, the contacts database and the network. The service's sandbox profile is `/usr/share/applications/repondeur-daemon.desktop` (hidden from the app grid); on first start, Sailfish asks you to allow it.
+Both the app and the background service run in the Sailjail sandbox, with the same identity (`fr.solodki` / `repondeur`) and the `Internet`, `Contacts`, `Privileged` and `Audio` permissions (the service has no `Audio`). `Privileged` is needed to read the contacts database, as for Jolla's own apps; it also opens the other protected data of the phone (messages, call history), which Répondeur does not read. Outside of these, they only see their own data folder and the network. The service's sandbox profile is `/usr/share/applications/repondeur-daemon.desktop` (hidden from the app grid); on first start, Sailfish asks you to allow it.
 
 ## Building
 

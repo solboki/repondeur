@@ -1,16 +1,19 @@
 # Sandbox profile of the background service. Sailjail only runs the command
 # given by Exec. Same OrganizationName and ApplicationName as the app: the
 # service shares the app's data folder and nothing else of the home folder.
+# The sandbox only shows /usr/share/<profile name>: the service's code is
+# installed in /usr/share/repondeur-daemon. Privileged: on Sailfish OS 5.2 the
+# Contacts permission alone does not give access to the contacts database.
 # Installed in /usr/share/applications (sailjaild only asks the user to grant
 # permissions for apps defined there); NoDisplay keeps it out of the app grid.
 [Desktop Entry]
 Type=Application
 Name=Répondeur (service)
 Icon=repondeur
-Exec=/usr/bin/python3 /usr/share/repondeur/python/daemon.py
+Exec=/usr/bin/python3 /usr/share/repondeur-daemon/daemon.py
 NoDisplay=true
 
 [X-Sailjail]
-Permissions=Internet;Contacts
+Permissions=Internet;Contacts;Privileged
 OrganizationName=fr.solodki
 ApplicationName=repondeur
