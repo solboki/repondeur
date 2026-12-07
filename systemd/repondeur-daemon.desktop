@@ -1,7 +1,8 @@
 # Sandbox profile of the background service. Sailjail only runs the command
 # given by Exec. Same OrganizationName and ApplicationName as the app: the
 # service shares the app's data folder and nothing else of the home folder.
-# Installed in /etc/sailjail/applications so that it is not shown in the app grid.
+# Installed in /usr/share/applications (sailjaild only asks the user to grant
+# permissions for apps defined there); NoDisplay keeps it out of the app grid.
 [Desktop Entry]
 Type=Application
 Name=Répondeur (service)

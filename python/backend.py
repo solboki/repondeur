@@ -596,6 +596,37 @@ def number_key(number):
     return digits[-9:] if len(digits) >= 9 else ""
 
 
+def _read_db(sqlite3, path):
+    db = sqlite3.connect("file:%s?mode=ro" % path, uri=True, timeout=5)
+    try:
+        return _query_contacts(db)
+    finally:
+        db.close()
+
+
+def _read_db_copy(sqlite3, path):
+    """Read a private copy of the database and its write-ahead log. In the
+    Sailjail sandbox the contacts folder may be read-only, and SQLite cannot
+    open a WAL database read-only without writing its -shm file next to it.
+    The copy is deleted at once."""
+    import shutil
+    import tempfile
+    _ensure_dirs()
+    tmp = tempfile.mkdtemp(prefix=".contacts-", dir=APP_DIR)
+    try:
+        copy = os.path.join(tmp, "contacts.db")
+        shutil.copyfile(path, copy)
+        if os.path.exists(path + "-wal"):
+            shutil.copyfile(path + "-wal", copy + "-wal")
+        db = sqlite3.connect(copy, timeout=5)
+        try:
+            return _query_contacts(db)
+        finally:
+            db.close()
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
 def read_contacts():
     """Lit la base SQLite des contacts de Sailfish.
     Renvoie {names: {9 derniers chiffres: nom}, status: texte}."""
@@ -610,23 +641,21 @@ def read_contacts():
         if not os.path.exists(path):
             tried.append("%s : absent" % path)
             continue
-        try:
-            db = sqlite3.connect("file:%s?mode=ro" % path, uri=True, timeout=5)
-        except sqlite3.Error as exc:
-            tried.append("%s : %s" % (path, exc))
-            continue
-        try:
-            names, count = _query_contacts(db)
-        except (sqlite3.Error, sqlite3_error) as exc:
-            tried.append("%s : %s" % (path, exc))
-            continue
-        finally:
-            db.close()
+        names = None
+        how = ""
+        for reader, label in ((_read_db, ""), (_read_db_copy, " (copie)")):
+            try:
+                names, count = reader(sqlite3, path)
+                how = label
+                break
+            except (sqlite3.Error, sqlite3_error, OSError) as exc:
+                tried.append("%s%s : %s" % (path, label, exc))
         if names:
             return {"names": names,
-                    "status": "Carnet d'adresses : %d contacts, %d numéros reconnus."
-                              % (count, len(names))}
-        tried.append("%s : aucun numéro" % path)
+                    "status": "Carnet d'adresses%s : %d contacts, %d numéros reconnus."
+                              % (how, count, len(names))}
+        if names is not None:
+            tried.append("%s : aucun numéro" % path)
     return {"names": {}, "status": "Carnet d'adresses illisible. " + " ; ".join(tried)}
 
 

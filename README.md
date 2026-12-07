@@ -58,7 +58,7 @@ systemctl --user kill -s USR1 repondeur-daemon   # write the service's stack to 
 python3 /usr/share/repondeur/python/daemon.py --test-notification
 ```
 
-Both the app and the background service run in the Sailjail sandbox, with the same identity (`fr.solodki` / `repondeur`) and the `Internet`, `Contacts` and `Audio` permissions (the service has no `Audio`). They only see their own data folder, the contacts database and the network. The service's sandbox profile is `/etc/sailjail/applications/repondeur-daemon.desktop`.
+Both the app and the background service run in the Sailjail sandbox, with the same identity (`fr.solodki` / `repondeur`) and the `Internet`, `Contacts` and `Audio` permissions (the service has no `Audio`). They only see their own data folder, the contacts database and the network. The service's sandbox profile is `/usr/share/applications/repondeur-daemon.desktop` (hidden from the app grid); on first start, Sailfish asks you to allow it.
 
 ## Building
 

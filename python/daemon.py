@@ -406,6 +406,10 @@ def main():
     log("Démarrage du service Répondeur")
     threading.Thread(target=_watchdog_thread, daemon=True).start()
     backend.remove_legacy_files()
+    try:
+        _contact_names()          # logs the address book status
+    except Exception as exc:
+        log("Carnet d'adresses illisible : %s" % exc)
     while True:
         stamp = _config_stamp()
         if not backend.is_configured():
