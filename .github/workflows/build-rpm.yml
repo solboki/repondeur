@@ -1,0 +1,63 @@
+# Builds the RPM (noarch) on every push and on demand. A vX.Y.Z tag also
+# publishes it in a GitHub Release, with the CHANGELOG.md entry as notes.
+name: Build RPM
+
+on:
+  push:
+    branches: ['**']
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install the build tools
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q rpm
+
+      - name: Check that the tag matches the spec version
+        if: ${{ startsWith(github.ref, 'refs/tags/v') }}
+        run: |
+          version=$(awk '/^Version:/ {print $2}' rpm/repondeur.spec)
+          test "v${version}" = "${GITHUB_REF_NAME}"
+
+      # Outside a tag, the run number goes into the package Release so that a
+      # test build is never mistaken for a published version.
+      - name: Build the RPM
+        run: |
+          if [ "${GITHUB_REF#refs/tags/v}" = "$GITHUB_REF" ]; then
+            export RELEASE=0.ci${{ github.run_number }}
+          fi
+          ./make-dist.sh
+          rpm -qpi dist/*.rpm
+          rpm -qplv dist/*.rpm
+          rpm -qpR dist/*.rpm
+          (cd dist && sha256sum *.rpm > SHA256SUMS)
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: repondeur-run${{ github.run_number }}
+          path: dist/*
+          if-no-files-found: error
+
+      - name: Publish the release
+        if: ${{ startsWith(github.ref, 'refs/tags/v') }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=${GITHUB_REF_NAME#v}
+          # Notes: the CHANGELOG.md section of this version
+          awk -v v="$version" '
+            /^## / { if (on) exit; on = ($2 == v) ; next }
+            on' CHANGELOG.md > notes.md
+          test -s notes.md
+          gh release create "$GITHUB_REF_NAME" dist/* \
+            --title "Répondeur $version" --notes-file notes.md

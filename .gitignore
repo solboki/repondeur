@@ -2,3 +2,5 @@
 *.tar.gz
 __pycache__/
 *.pyc
+dist/
+rpmbuild/

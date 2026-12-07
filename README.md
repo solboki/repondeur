@@ -1,0 +1,69 @@
+# Répondeur
+
+<img src="icons/256.png" width="128" align="right" alt="">
+
+Répondeur is a visual voicemail for Sailfish OS. It lists your voice messages with the caller's name from your contacts. You can play each message, read its transcription, call back or reply by SMS.
+
+This project was vibe-coded with Claude Opus 5.5. It was written for personal use and its interface is in French only.
+
+## Why
+
+French mobile operators offer visual voicemail only through their Android and iOS apps, which do not work on Sailfish OS, even under Android App Support. Répondeur takes another route: the voicemail is not your operator's but an OVHcloud VoIP line's, and OVHcloud sends every message by e-mail.
+
+## How it works
+
+1. Your mobile line forwards unanswered, busy and unreachable calls to an OVHcloud VoIP line (the cheapest "Découverte" offer is enough, no hardware needed). With most French operators, the code is `**004*<VoIP number>#`.
+2. The OVHcloud voicemail of that line sends each message by e-mail, with the MP3 attached and an automatic transcription, to a mailbox you dedicate to it.
+3. Répondeur reads that mailbox over IMAP. It recognises OVHcloud voicemail e-mails by their `X-Ovh-Template: telephony/voicemailNewMessage` header and ignores everything else.
+
+A background service stays connected to the mailbox with IMAP IDLE: the server tells it as soon as an e-mail arrives. The message is downloaded at once and a notification is shown, with the caller's name and the beginning of the transcription. The notification uses the SMS category, so it gets the same sound and LED as your text messages. If the server does not support IDLE, the service checks every minute.
+
+The service reconnects by itself after the phone wakes up, when the network changes (Wi-Fi to mobile data and back) or when the server has been silent for too long. A systemd watchdog restarts it if it ever hangs.
+
+## Features
+
+- Message list with unread markers, date, duration and the start of the transcription
+- Player with a position slider, full transcription
+- Call back, send an SMS
+- Mark as read or unread, select several messages, delete (with a delay to undo)
+- Optionally deletes the e-mail on the server too
+- Unread count and a refresh action on the app cover
+
+## Installing
+
+Download `repondeur-<version>-1.noarch.rpm` from the [Releases](https://github.com/solboki/repondeur/releases) page, copy it to the phone, then in a terminal:
+
+```
+devel-su pkcon install-local repondeur-<version>-1.noarch.rpm
+```
+
+It needs `sailfishsilica-qt5`, `pyotherside-qml-plugin-python3-qt5` and `python3-base`, which Sailfish OS usually already has.
+
+Open the app, pull down to **Paramètres** and enter the mailbox: IMAP server, port (993), login, password and folder. **Tester la connexion** checks them. The background service starts with the phone; if it is not running:
+
+```
+systemctl --user enable --now repondeur-daemon
+```
+
+## Files and troubleshooting
+
+Data is kept in `~/.local/share/fr.solodki/repondeur/`: settings (the IMAP password is stored there in clear text, readable by your user only), the message index, the MP3 files and the service log `service.log`.
+
+```
+systemctl --user status repondeur-daemon
+tail -f ~/.local/share/fr.solodki/repondeur/service.log
+systemctl --user kill -s USR1 repondeur-daemon   # write the service's stack to service.log
+python3 /usr/share/repondeur/python/daemon.py --test-notification
+```
+
+Contact names are read from the Sailfish contacts database, which is why the app asks for the `Privileged` Sailjail permission.
+
+## Building
+
+`./make-dist.sh` builds the RPM and the source archive in `dist/` on Debian or Ubuntu (`sudo apt install rpm`). GitHub Actions runs it on every push; a `vX.Y.Z` tag publishes a Release with the matching `CHANGELOG.md` section as notes.
+
+The app icons come from `icons/source.jpg`: `python3 tools/make-icons.py icons/source.jpg icons` (needs Pillow).
+
+## License
+
+GPL-3.0. See [LICENSE](LICENSE).

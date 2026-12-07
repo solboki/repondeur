@@ -2,7 +2,7 @@
 Name:       repondeur
 Summary:    Messagerie vocale visuelle pour Sailfish OS (répondeur OVHcloud)
 Version:    1.2.9
-Release:    1
+Release:    %{?release_override}%{!?release_override:1}
 License:    GPLv3
 BuildArch:  noarch
 Source0:    %{name}-%{version}.tar.gz
