@@ -143,6 +143,7 @@ Page {
                 color: page.transcript !== "" ? Theme.highlightColor : Theme.secondaryColor
                 font.italic: page.transcript === ""
                 text: page.transcript !== "" ? page.transcript : "Pas de transcription pour ce message."
+                textFormat: Text.PlainText
             }
 
             Label {

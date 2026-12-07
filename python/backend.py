@@ -28,7 +28,10 @@ STATUS_FILE = os.path.join(APP_DIR, "status.json")
 LOCK_FILE = os.path.join(APP_DIR, ".lock")
 
 OVH_SENDER = "no-reply@ovh.fr"
+OVH_DOMAIN = "ovh.fr"
 OVH_TEMPLATE = "telephony/voicemailNewMessage"
+# Larger e-mails are ignored: a real voicemail weighs a few hundred kB.
+MAX_MESSAGE_SIZE = 20 * 1024 * 1024
 
 DEFAULT_CONFIG = {
     "host": "mail.infomaniak.com",
@@ -38,6 +41,10 @@ DEFAULT_CONFIG = {
     "folder": "INBOX",
     "deleteOnServer": True,
     "interval": 15,
+    # Name the receiving mail server gives itself in its Authentication-Results
+    # headers. Only its DMARC verdict is trusted to tell real OVHcloud e-mails
+    # from forged ones. Empty: no check (not recommended).
+    "trustedAuthServ": "mx.infomaniak.com",
 }
 
 class _IndexLock:
@@ -181,11 +188,51 @@ def _mp3_duration(data):
         return 0
 
 
-def parse_message(raw_bytes):
-    """Analyse un e-mail OVHcloud. Renvoie (entrée, octets MP3) ou None."""
+class Forged(Exception):
+    """An e-mail that looks like an OVHcloud voicemail but was not sent by OVHcloud."""
+
+
+def check_authentic(msg, authserv):
+    """Raise Forged unless msg really comes from OVHcloud.
+
+    Anyone can send an e-mail with the OVHcloud template header, a made-up
+    caller number and a made-up transcription. OVHcloud does not sign these
+    e-mails (no DKIM), but its domain passes DMARC through SPF, and the
+    receiving server records the verdict in an Authentication-Results header.
+    A sender can add fake Authentication-Results headers but cannot remove the
+    server's own, so every DMARC verdict bearing the server's name must say
+    "pass" for ovh.fr, and there must be at least one."""
+    sender = email.utils.parseaddr(msg.get("From") or "")[1].lower()
+    if sender != OVH_SENDER:
+        raise Forged("expéditeur %s" % (sender or "absent"))
+    if not authserv:
+        return
+    verdicts = []
+    for header in msg.get_all("Authentication-Results") or []:
+        text = " ".join(str(header).split())
+        server, _, results = text.partition(";")
+        if server.strip().lower() != authserv.lower():
+            continue
+        for result in results.split(";"):
+            m = re.search(r"\bdmarc=(\w+)", result)
+            if m:
+                d = re.search(r"header\.from=([^\s;]+)", result)
+                verdicts.append((m.group(1).lower(), (d.group(1) if d else "").lower()))
+    if not verdicts:
+        raise Forged("aucun contrôle DMARC de %s" % authserv)
+    for verdict, domain in verdicts:
+        if verdict != "pass" or domain != OVH_DOMAIN:
+            raise Forged("DMARC %s pour %s" % (verdict, domain or "?"))
+
+
+def parse_message(raw_bytes, authserv=None):
+    """Analyse un e-mail OVHcloud. Renvoie (entrée, octets MP3) ou None.
+    With authserv, raises Forged for an e-mail that imitates OVHcloud."""
     msg = email.message_from_bytes(raw_bytes, policy=policy.default)
     if (msg.get("X-Ovh-Template") or "").strip() != OVH_TEMPLATE:
         return None
+    if authserv is not None:
+        check_authentic(msg, authserv)
 
     body = ""
     audio = None
@@ -259,6 +306,10 @@ def _connect(cfg):
     typ, _ = conn.select(_quote(cfg["folder"] or "INBOX"))
     if typ != "OK":
         raise RuntimeError("Dossier introuvable : %s" % cfg["folder"])
+    # UIDs only mean something together with the folder's UIDVALIDITY: if the
+    # server renumbers the folder, an old UID may name another e-mail.
+    _, value = conn.response("UIDVALIDITY")
+    conn.uid_validity = value[0].decode() if value and value[0] else ""
     return conn
 
 
@@ -275,32 +326,67 @@ def _error_text(exc):
     return text or exc.__class__.__name__
 
 
-def sync(conn):
+def _check_uid_validity(conn, index, log):
+    """Forget every stored UID if the server renumbered the folder."""
+    current = getattr(conn, "uid_validity", "")
+    previous = index.get("uidValidity", "")
+    if current and previous and current != previous:
+        log("UIDVALIDITY changée (%s -> %s) : UID oubliés" % (previous, current))
+        for m in index["messages"]:
+            m.pop("uid", None)
+        index["deletedUids"] = []
+    if current:
+        index["uidValidity"] = current
+
+
+def sync(conn, log=None):
     """Télécharge les nouveaux messages par une connexion ouverte.
-    Renvoie la liste des entrées ajoutées."""
+    Renvoie la liste des entrées ajoutées. log(text) receives notable events,
+    such as rejected forged e-mails."""
+    log = log or (lambda text: None)
+    authserv = (get_config().get("trustedAuthServ") or "").strip()
     with _lock:
         _ensure_dirs()
         index = _load_index()
-        known = {m.get("uid") for m in index["messages"]} | set(index["deletedUids"])
+        _check_uid_validity(conn, index, log)
+        by_id = {m["id"]: m for m in index["messages"]}
         added = []
         try:
             # Pas de recherche par expéditeur : chez certains hébergeurs, l'index de
             # recherche est mis à jour avec retard et ignore les e-mails tout juste
             # arrivés. On liste toute la boîte et on vérifie nous-mêmes l'en-tête.
             typ, data = conn.uid("SEARCH", None, "ALL")
-            uids = [u.decode() for u in data[0].split()] if typ == "OK" and data and data[0] else []
+            if typ != "OK":
+                raise RuntimeError("Recherche refusée par le serveur")
+            uids = [u.decode() for u in data[0].split()] if data and data[0] else []
+            present = set(uids)
+            # Ignored UIDs no longer on the server will never come back: drop them,
+            # so that the list does not grow forever.
+            index["deletedUids"] = [u for u in index["deletedUids"] if u in present]
+            known = {m.get("uid") for m in index["messages"]} | set(index["deletedUids"])
             new = [u for u in uids if u not in known]
-            for uid in _ovh_uids(conn, new, index):
+            for uid in _ovh_uids(conn, new, index, log):
                 typ, parts = conn.uid("FETCH", uid, "(BODY.PEEK[])")
                 raw = next((p[1] for p in parts if isinstance(p, tuple)), None)
                 if typ != "OK" or raw is None:
                     continue
-                parsed = parse_message(raw)
+                try:
+                    parsed = parse_message(raw, authserv)
+                except Forged as exc:
+                    log("E-mail UID %s rejeté, faux message vocal : %s" % (uid, exc))
+                    index["deletedUids"].append(uid)
+                    continue
                 if parsed is None:
                     index["deletedUids"].append(uid)
                     continue
                 entry, audio = parsed
+                if entry["id"] in by_id:
+                    # Already known (UIDs forgotten after a renumbering): only
+                    # record the new UID, keep the read state and the audio file.
+                    by_id[entry["id"]]["uid"] = uid
+                    continue
                 entry["uid"] = uid
+                by_id[entry["id"]] = entry
                 if audio:
                     path = os.path.join(AUDIO_DIR, entry["id"] + ".mp3")
                     with open(path, "wb") as f:
@@ -316,14 +402,17 @@ def sync(conn):
 _UID_RE = re.compile(rb"UID (\d+)")
 
 
-def _ovh_uids(conn, uids, index):
+_SIZE_RE = re.compile(rb"RFC822\.SIZE (\d+)")
+
+
+def _ovh_uids(conn, uids, index, log):
     """Parmi des e-mails inconnus, renvoie ceux qui viennent du répondeur OVHcloud
     (lecture du seul en-tête). Les autres sont mémorisés pour être ignorés."""
     result = []
     for start in range(0, len(uids), 50):
         batch = uids[start:start + 50]
         typ, parts = conn.uid("FETCH", ",".join(batch),
-                              "(UID BODY.PEEK[HEADER.FIELDS (X-OVH-TEMPLATE)])")
+                              "(UID RFC822.SIZE BODY.PEEK[HEADER.FIELDS (X-OVH-TEMPLATE)])")
         if typ != "OK":
             continue
         seen = set()
@@ -336,7 +425,11 @@ def _ovh_uids(conn, uids, index):
             uid = m.group(1).decode()
             seen.add(uid)
             header = email.message_from_bytes(part[1], policy=policy.default)
-            if (header.get("X-Ovh-Template") or "").strip() == OVH_TEMPLATE:
+            size = _SIZE_RE.search(part[0])
+            if size and int(size.group(1)) > MAX_MESSAGE_SIZE:
+                log("E-mail UID %s ignoré : %s octets" % (uid, size.group(1)))
+                index["deletedUids"].append(uid)
+            elif (header.get("X-Ovh-Template") or "").strip() == OVH_TEMPLATE:
                 result.append(uid)
             else:
                 index["deletedUids"].append(uid)
@@ -429,6 +522,11 @@ def delete_messages(idents):
             try:
                 conn = _connect(cfg)
                 try:
+                    validity = index.get("uidValidity", "")
+                    if not validity or conn.uid_validity != validity:
+                        # The stored UIDs may name other e-mails: delete nothing.
+                        return {"ok": False, "error": "Supprimé du téléphone, mais pas du "
+                                "serveur : la boîte a été renumérotée, relevez-la d'abord."}
                     conn.uid("STORE", ",".join(uids), "+FLAGS", "(\\Deleted)")
                     conn.expunge()
                 finally:
@@ -467,11 +565,25 @@ def set_status(state, detail=""):
     _write_json(STATUS_FILE, {"state": state, "detail": detail, "time": time.time()})
 
 
+STATUS_HEARTBEAT = 60      # the service refreshes status.json this often
+STATUS_STALE = 300         # silent this long, it is considered stopped
+
+
+def touch_status():
+    """Refresh the time of status.json, to show that the service is alive."""
+    status = _read_json(STATUS_FILE, {})
+    if status:
+        set_status(status.get("state", ""), status.get("detail", ""))
+
+
 def get_status():
     """État du service d'arrière-plan : push, poll, waiting, error ou stopped."""
     status = _read_json(STATUS_FILE, {})
     if not status:
         return {"state": "stopped", "detail": "", "time": 0}
+    if time.time() - status.get("time", 0) > STATUS_STALE:
+        # A service killed without warning leaves its last state behind.
+        return {"state": "stopped", "detail": "", "time": status.get("time", 0)}
     return status
 
 

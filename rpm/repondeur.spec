@@ -1,7 +1,7 @@
 %{!?_userunitdir: %global _userunitdir /usr/lib/systemd/user}
 Name:       repondeur
 Summary:    Messagerie vocale visuelle pour Sailfish OS (répondeur OVHcloud)
-Version:    1.2.9
+Version:    1.3.0
 Release:    %{?release_override}%{!?release_override:1}
 License:    GPLv3
 BuildArch:  noarch
@@ -65,6 +65,15 @@ exit 0
 %{_datadir}/dbus-1/services/fr.solodki.repondeur.service
 
 %changelog
+* Mon Dec 07 2026 Boris Solodki <solboki@solodki.fr> - 1.3.0-1
+- Sécurité : les faux messages vocaux (e-mails imitant OVHcloud) sont rejetés
+  grâce au contrôle DMARC du serveur de réception.
+- Sécurité : transcriptions et messages du serveur affichés en texte brut
+  (plus de chargement d'images distantes).
+- Renumérotation de la boîte (UIDVALIDITY) gérée : pas de doublon, pas de
+  suppression du mauvais e-mail sur le serveur.
+- Liste des e-mails ignorés élaguée ; e-mails de plus de 20 Mo ignorés.
+- L'état du service n'affiche plus « Push actif » quand il a été arrêté.
 * Mon Dec 07 2026 Boris Solodki <solboki@solodki.fr> - 1.2.9-1
 - Nouvelle icône (goutte détourée du dessin de l'auteur).
 * Fri Nov 06 2026 Boris Solodki <solboki@solodki.fr> - 1.2.8-1

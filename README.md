@@ -16,6 +16,8 @@ French mobile operators offer visual voicemail only through their Android and iO
 2. The OVHcloud voicemail of that line sends each message by e-mail, with the MP3 attached and an automatic transcription, to a mailbox you dedicate to it.
 3. Répondeur reads that mailbox over IMAP. It recognises OVHcloud voicemail e-mails by their `X-Ovh-Template: telephony/voicemailNewMessage` header and ignores everything else.
 
+Since anyone can send an e-mail that looks like an OVHcloud voicemail, Répondeur also checks where it comes from. The sender must be `no-reply@ovh.fr` and the DMARC verdict for `ovh.fr`, written by your mail server in an `Authentication-Results` header, must be "pass". Other e-mails are ignored and logged. The server's name is set by `trustedAuthServ` in `config.json` (default `mx.infomaniak.com`, for Infomaniak). With another provider, look up the name at the start of its `Authentication-Results` headers.
+
 A background service stays connected to the mailbox with IMAP IDLE: the server tells it as soon as an e-mail arrives. The message is downloaded at once and a notification is shown, with the caller's name and the beginning of the transcription. The notification uses the SMS category, so it gets the same sound and LED as your text messages. If the server does not support IDLE, the service checks every minute.
 
 The service reconnects by itself after the phone wakes up, when the network changes (Wi-Fi to mobile data and back) or when the server has been silent for too long. A systemd watchdog restarts it if it ever hangs.

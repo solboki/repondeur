@@ -121,6 +121,7 @@ Dialog {
                 font.pixelSize: Theme.fontSizeSmall
                 color: dialog.testOk ? Theme.highlightColor : Theme.errorColor
                 text: dialog.testResult
+                textFormat: Text.PlainText
             }
 
             SectionHeader { text: "Fonctionnement" }
@@ -131,6 +132,7 @@ Dialog {
                 wrapMode: Text.Wrap
                 font.pixelSize: Theme.fontSizeSmall
                 color: app.serviceState === "error" ? Theme.errorColor : Theme.highlightColor
+                textFormat: Text.PlainText
                 text: {
                     switch (app.serviceState) {
                     case "push": return "Service d'arrière-plan : connecté en push. Les messages arrivent dès leur dépôt."
@@ -149,6 +151,7 @@ Dialog {
                 font.pixelSize: Theme.fontSizeSmall
                 color: Theme.secondaryHighlightColor
                 text: app.contactsStatus
+                textFormat: Text.PlainText
             }
             Item { width: 1; height: Theme.paddingLarge }
 

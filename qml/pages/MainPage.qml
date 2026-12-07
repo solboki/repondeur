@@ -148,6 +148,7 @@ Page {
             }
             Label {
                 id: errorLabel
+                textFormat: Text.PlainText
                 property string message: app.lastError !== "" ? app.lastError
                                        : app.serviceState === "error" ? app.serviceDetail : ""
                 visible: message !== "" && !page.selecting
@@ -227,6 +228,7 @@ Page {
                     height: nameLabel.height
                     Label {
                         id: nameLabel
+                        textFormat: Text.PlainText
                         anchors {
                             left: parent.left
                             right: dateLabel.left
@@ -252,6 +254,7 @@ Page {
                     height: previewLabel.height
                     Label {
                         id: previewLabel
+                        textFormat: Text.PlainText
                         anchors {
                             left: parent.left
                             right: durationLabel.left

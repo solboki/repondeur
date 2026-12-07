@@ -46,9 +46,21 @@ def log(text):
         pass
 
 
+_heartbeat = {"last": 0}
+
+
 def watchdog():
     """Signale à systemd que le service est vivant. S'il cesse de le faire
-    pendant 5 minutes (blocage), systemd le redémarre automatiquement."""
+    pendant 5 minutes (blocage), systemd le redémarre automatiquement.
+    Also refreshes status.json every minute, so that the app can tell a
+    running service from one that was killed."""
+    now = time.time()
+    if now - _heartbeat["last"] >= backend.STATUS_HEARTBEAT:
+        _heartbeat["last"] = now
+        try:
+            backend.touch_status()
+        except OSError:
+            pass
     address = os.environ.get("NOTIFY_SOCKET")
     if not address:
         return
@@ -155,22 +167,6 @@ def _send_all(batch):
             log("Notification : gdbus ne répond pas")
 
 
-def _send(summary, body, hints):
-    if not _no_python_dbus:
-        try:
-            _notify_dbus(summary, body, hints)
-            return
-        except ImportError:
-            _no_python_dbus.append(True)
-            log("python-dbus absent : notifications envoyées par gdbus")
-        except Exception as exc:
-            log("Notification python-dbus impossible (%s), essai avec gdbus" % exc)
-    try:
-        _notify_gdbus(summary, body, hints)
-    except Exception as exc:
-        log("Notification impossible : %s" % exc)
-
-
 _no_python_dbus = []
 
 
@@ -210,11 +206,6 @@ def _gdbus_args(summary, body, hints):
             "['default', 'Écouter']", text, "int32 -1"]
 
 
-def _notify_gdbus(summary, body, hints):
-    subprocess.run(_gdbus_args(summary, body, hints),
-                   check=True, timeout=10, stdout=subprocess.DEVNULL)
-
-
 # ---------------------------------------------------------------- relève
 
 def _config_stamp():
@@ -225,7 +216,7 @@ def _config_stamp():
 
 
 def _fetch(conn):
-    for entry in backend.sync(conn):
+    for entry in backend.sync(conn, log):
         log("Nouveau message : %s" % (entry.get("number") or "numéro masqué"))
         notify(entry)
 
