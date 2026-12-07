@@ -1,7 +1,7 @@
 %{!?_userunitdir: %global _userunitdir /usr/lib/systemd/user}
 Name:       repondeur
 Summary:    Messagerie vocale visuelle pour Sailfish OS (répondeur OVHcloud)
-Version:    1.2.8
+Version:    1.2.9
 Release:    1
 License:    GPLv3
 BuildArch:  noarch
@@ -65,6 +65,8 @@ exit 0
 %{_datadir}/dbus-1/services/fr.solodki.repondeur.service
 
 %changelog
+* Mon Dec 07 2026 Boris Solodki <solboki@solodki.fr> - 1.2.9-1
+- Nouvelle icône (goutte détourée du dessin de l'auteur).
 * Fri Nov 06 2026 Boris Solodki <solboki@solodki.fr> - 1.2.8-1
 - Une seule notification (bannière, son, lumière) : vibration retirée pour éviter le décalage.
 * Fri Nov 06 2026 Boris Solodki <solboki@solodki.fr> - 1.2.7-1
