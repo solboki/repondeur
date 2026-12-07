@@ -1,8 +1,10 @@
 # Changelog
 
-## 1.4.0 (unreleased)
+## 1.4.0 (2026-12-07)
 
-Sandbox.
+First published version. It gathers 1.2.9 and 1.3.0, which were not released separately.
+
+### Sandbox
 
 - **The background service runs in the Sailjail sandbox**, with the app's identity: it sees the app's data folder, the contacts and the network, and nothing else of your home folder.
 - Both keep the `Privileged` permission: on Sailfish OS 5.2, `Contacts` alone does not give access to the contacts database (it is missing from the sandbox), as for Jolla's own Contacts, Messages and Phone apps.
@@ -11,9 +13,7 @@ Sandbox.
 - Notifications are sent through GLib (python3-gobject): the service's sandbox does not contain the `gdbus` program used before.
 - The service watches itself and exits after 5 minutes without progress, so that systemd restarts it (systemd's own watchdog is not reachable from the sandbox).
 
-## 1.3.0 (unreleased)
-
-Security review.
+### Security review
 
 - **Forged voicemails are rejected.** Anyone could send an e-mail imitating the OVHcloud voicemail, with any caller number (shown with a contact's name) and any transcription. An e-mail is now accepted only if it comes from `no-reply@ovh.fr` and the receiving server's DMARC verdict for `ovh.fr` is "pass". Rejected e-mails are logged in `service.log`.
 - **Transcriptions and server messages are shown as plain text.** Before, HTML in a transcription was rendered, and an `<img>` tag made the phone load a remote image when the message was opened.
@@ -22,9 +22,7 @@ Security review.
 - The app no longer shows "Push actif" for a service that was killed: the service reports every minute that it is alive.
 - Unused notification code removed.
 
-## 1.2.9 (2026-12-07)
-
-First published version.
+### Icon and packaging
 
 - New icon (drop cut out from the author's drawing).
 - Sources on GitHub; the RPM is built by GitHub Actions and a version tag publishes the Release.
