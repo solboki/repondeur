@@ -10,6 +10,7 @@ Requires:   sailfishsilica-qt5
 Requires:   pyotherside-qml-plugin-python3-qt5
 Requires:   python3-base
 Requires:   sailjail
+Requires:   python3-gobject
 AutoReqProv: no
 
 # Paquet sans code compilé : pas de post-traitement ni de précompilation
@@ -82,6 +83,8 @@ exit 0
   l'accord de l'utilisateur ; code du service dans /usr/share/repondeur-daemon,
   seul dossier que son bac à sable voit. Privileged conservé (appli et service) :
   sans lui, la base des contacts est absente du bac à sable.
+- Notifications envoyées par GLib (python3-gobject) : le bac à sable du
+  service ne contient pas le programme gdbus.
 * Mon Dec 07 2026 Boris Solodki <solboki@solodki.fr> - 1.3.0-1
 - Sécurité : les faux messages vocaux (e-mails imitant OVHcloud) sont rejetés
   grâce au contrôle DMARC du serveur de réception.

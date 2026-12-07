@@ -170,47 +170,39 @@ def notify(entry):
 
 
 def _send_all(batch):
-    """Envoie plusieurs notifications ensemble : avec gdbus, les processus sont
-    lancés en parallèle pour que son, bannière et vibration coïncident."""
-    if not _no_python_dbus:
-        try:
-            for summary, body, hints in batch:
-                _notify_dbus(summary, body, hints)
-            return
-        except ImportError:
-            _no_python_dbus.append(True)
-            log("python-dbus absent : notifications envoyées par gdbus")
-        except Exception as exc:
-            log("Notification python-dbus impossible (%s), essai avec gdbus" % exc)
-    procs = []
+    """Sends the notifications through GLib's D-Bus client (python3-gobject).
+    The service's sandbox only contains python3 (private-bin), so the gdbus
+    program, used before, is only a fallback for a phone without gi."""
     for summary, body, hints in batch:
         try:
-            procs.append(subprocess.Popen(_gdbus_args(summary, body, hints),
-                                          stdout=subprocess.DEVNULL, stderr=subprocess.PIPE))
-        except OSError as exc:
-            log("Notification impossible : %s" % exc)
-    for proc in procs:
+            _notify_gio(summary, body, hints)
+            continue
+        except ImportError as exc:
+            log("GLib (gi) absent (%s) : notification envoyée par gdbus" % exc)
+        except Exception as exc:
+            log("Notification GLib impossible (%s), essai avec gdbus" % exc)
         try:
-            _, err = proc.communicate(timeout=10)
+            proc = subprocess.run(_gdbus_args(summary, body, hints), timeout=10,
+                                  stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
             if proc.returncode:
-                log("Notification refusée : %s" % err.decode("utf-8", "replace").strip())
-        except subprocess.TimeoutExpired:
-            proc.kill()
-            log("Notification : gdbus ne répond pas")
+                log("Notification refusée : %s"
+                    % proc.stderr.decode("utf-8", "replace").strip())
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            log("Notification impossible : %s" % exc)
 
 
-_no_python_dbus = []
-
-
-def _notify_dbus(summary, body, hints):
-    import dbus
-    kinds = {"s": dbus.String, "b": dbus.Boolean, "i": dbus.Int32, "y": dbus.Byte}
-    bus = dbus.SessionBus()
-    obj = bus.get_object("org.freedesktop.Notifications", "/org/freedesktop/Notifications")
-    iface = dbus.Interface(obj, "org.freedesktop.Notifications")
-    iface.Notify("Répondeur", dbus.UInt32(0), ICON, summary, body,
-                 ["default", "Écouter"],
-                 {k: kinds[t](v) for k, (t, v) in hints.items()}, dbus.Int32(-1))
+def _notify_gio(summary, body, hints):
+    import gi
+    gi.require_version("Gio", "2.0")
+    from gi.repository import Gio, GLib
+    kinds = {"s": "s", "b": "b", "i": "i", "y": "y"}
+    hint_dict = {k: GLib.Variant(kinds[t], v) for k, (t, v) in hints.items()}
+    params = GLib.Variant("(susssasa{sv}i)", ("Répondeur", 0, ICON, summary, body,
+                                              ["default", "Écouter"], hint_dict, -1))
+    bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+    bus.call_sync("org.freedesktop.Notifications", "/org/freedesktop/Notifications",
+                  "org.freedesktop.Notifications", "Notify", params,
+                  GLib.VariantType.new("(u)"), Gio.DBusCallFlags.NONE, 10000, None)
 
 
 def _gv(text):

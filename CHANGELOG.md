@@ -8,6 +8,7 @@ Sandbox.
 - Both keep the `Privileged` permission: on Sailfish OS 5.2, `Contacts` alone does not give access to the contacts database (it is missing from the sandbox), as for Jolla's own Contacts, Messages and Phone apps.
 - **New callers are named in notifications.** The service reads the contacts itself, instead of a list of names written by the app (`names.json`, now deleted).
 - The IMAP password stays in the app's private folder. Other sandboxed apps cannot reach it. Sailfish Secrets was considered and left aside: its QML module cannot read a secret back, and it identifies a Python program as `/usr/bin/python3`, so any Python program allowed to use Secrets could read it. The home folder is already encrypted at rest.
+- Notifications are sent through GLib (python3-gobject): the service's sandbox does not contain the `gdbus` program used before.
 - The service watches itself and exits after 5 minutes without progress, so that systemd restarts it (systemd's own watchdog is not reachable from the sandbox).
 
 ## 1.3.0 (unreleased)
