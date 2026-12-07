@@ -1,0 +1,16 @@
+[Unit]
+Description=Répondeur : réception des messages vocaux en push
+After=dbus.socket
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 /usr/share/repondeur/python/daemon.py
+# Le service signale toutes les minutes qu'il est vivant ; muet 5 minutes,
+# systemd le considère bloqué et le redémarre.
+NotifyAccess=main
+WatchdogSec=300
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=user-session.target

@@ -1,0 +1,3 @@
+[D-BUS Service]
+Name=fr.solodki.repondeur
+Exec=/usr/bin/invoker --type=silica-qt5 --single-instance /usr/bin/sailfish-qml repondeur
